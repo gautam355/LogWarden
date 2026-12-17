@@ -1,0 +1,66 @@
+Dec 18 02:11:03 prod-web-01 sshd[4101]: Failed password for root from 185.220.101.47 port 51204 ssh2
+Dec 18 02:11:09 prod-web-01 sshd[4101]: Failed password for root from 185.220.101.47 port 51204 ssh2
+Dec 18 02:11:15 prod-web-01 sshd[4101]: Failed password for root from 185.220.101.47 port 51204 ssh2
+Dec 18 02:11:22 prod-web-01 sshd[4101]: error: maximum authentication attempts exceeded for root from 185.220.101.47 port 51204 ssh2 [preauth]
+Dec 18 02:11:30 prod-web-01 sshd[4112]: Failed password for root from 185.220.101.47 port 51488 ssh2
+Dec 18 02:11:37 prod-web-01 sshd[4112]: Failed password for root from 185.220.101.47 port 51488 ssh2
+Dec 18 02:11:44 prod-web-01 sshd[4112]: Failed password for root from 185.220.101.47 port 51488 ssh2
+Dec 18 02:11:55 prod-web-01 sshd[4120]: Invalid user admin from 185.220.101.47 port 51710
+Dec 18 02:11:57 prod-web-01 sshd[4120]: Failed password for invalid user admin from 185.220.101.47 port 51710 ssh2
+Dec 18 02:12:04 prod-web-01 sshd[4120]: Failed password for invalid user admin from 185.220.101.47 port 51710 ssh2
+Dec 18 02:12:12 prod-web-01 sshd[4120]: Failed password for invalid user admin from 185.220.101.47 port 51710 ssh2
+Dec 18 02:12:19 prod-web-01 sshd[4129]: Failed password for root from 185.220.101.47 port 51902 ssh2
+Dec 18 02:12:28 prod-web-01 sshd[4129]: Failed password for root from 185.220.101.47 port 51902 ssh2
+Dec 18 02:12:41 prod-web-01 sshd[4129]: Connection closed by authenticating user root 185.220.101.47 port 51902 [preauth]
+Dec 18 03:14:09 prod-web-01 sshd[4502]: Accepted password for root from 103.149.86.210 port 44120 ssh2
+Dec 18 03:14:09 prod-web-01 sshd[4502]: pam_unix(sshd:session): session opened for user root(uid=0) by (uid=0)
+Dec 18 03:19:44 prod-web-01 sshd[4502]: pam_unix(sshd:session): session closed for user root
+Dec 18 04:05:10 prod-web-01 sshd[4810]: Invalid user postgres from 45.155.205.93 port 39102
+Dec 18 04:05:12 prod-web-01 sshd[4810]: Failed password for invalid user postgres from 45.155.205.93 port 39102 ssh2
+Dec 18 04:05:38 prod-web-01 sshd[4815]: Invalid user oracle from 45.155.205.93 port 39441
+Dec 18 04:05:40 prod-web-01 sshd[4815]: Failed password for invalid user oracle from 45.155.205.93 port 39441 ssh2
+Dec 18 04:06:04 prod-web-01 sshd[4821]: Failed password for git from 45.155.205.93 port 39780 ssh2
+Dec 18 04:06:31 prod-web-01 sshd[4829]: Failed password for www-data from 45.155.205.93 port 40112 ssh2
+Dec 18 04:07:02 prod-web-01 sshd[4836]: Invalid user ubuntu from 45.155.205.93 port 40499
+Dec 18 04:07:05 prod-web-01 sshd[4836]: Failed password for invalid user ubuntu from 45.155.205.93 port 40499 ssh2
+Dec 18 04:07:34 prod-web-01 sshd[4844]: Invalid user backup from 45.155.205.93 port 40821
+Dec 18 04:07:36 prod-web-01 sshd[4844]: Failed password for invalid user backup from 45.155.205.93 port 40821 ssh2
+Dec 18 04:07:59 prod-web-01 sshd[4850]: Invalid user test from 45.155.205.93 port 41105
+Dec 18 04:08:01 prod-web-01 sshd[4850]: Failed password for invalid user test from 45.155.205.93 port 41105 ssh2
+Dec 18 04:08:22 prod-web-01 sshd[4858]: Invalid user nagios from 45.155.205.93 port 41490
+Dec 18 04:08:24 prod-web-01 sshd[4858]: Failed password for invalid user nagios from 45.155.205.93 port 41490 ssh2
+Dec 18 05:22:01 prod-web-01 sshd[5102]: Failed password for deploy from 91.240.118.172 port 55101 ssh2
+Dec 18 05:22:11 prod-web-01 sshd[5102]: Failed password for deploy from 91.240.118.172 port 55101 ssh2
+Dec 18 05:22:22 prod-web-01 sshd[5102]: Failed password for deploy from 91.240.118.172 port 55101 ssh2
+Dec 18 05:22:35 prod-web-01 sshd[5110]: Failed password for deploy from 91.240.118.172 port 55312 ssh2
+Dec 18 05:22:47 prod-web-01 sshd[5110]: Failed password for deploy from 91.240.118.172 port 55312 ssh2
+Dec 18 05:22:59 prod-web-01 sshd[5110]: Failed password for deploy from 91.240.118.172 port 55312 ssh2
+Dec 18 05:23:10 prod-web-01 sshd[5118]: Failed password for deploy from 91.240.118.172 port 55490 ssh2
+Dec 18 05:23:18 prod-web-01 sshd[5118]: Failed password for deploy from 91.240.118.172 port 55490 ssh2
+Dec 18 05:23:31 prod-web-01 sshd[5125]: Accepted password for deploy from 91.240.118.172 port 55604 ssh2
+Dec 18 05:23:31 prod-web-01 sshd[5125]: pam_unix(sshd:session): session opened for user deploy(uid=1004) by (uid=0)
+Dec 18 05:24:15 prod-web-01 sudo[5140]:   deploy : TTY=pts/1 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/sbin/useradd -m -G sudo sysbackup
+Dec 18 05:24:15 prod-web-01 useradd[5142]: new user: name=sysbackup, UID=1009, GID=1009, home=/home/sysbackup, shell=/bin/bash
+Dec 18 05:24:15 prod-web-01 useradd[5142]: add 'sysbackup' to group 'sudo'
+Dec 18 06:40:05 prod-web-01 sshd[5301]: Invalid user admin from 198.51.100.11 port 33201
+Dec 18 06:40:07 prod-web-01 sshd[5301]: Failed password for invalid user admin from 198.51.100.11 port 33201 ssh2
+Dec 18 06:40:51 prod-web-01 sshd[5309]: Failed password for invalid user admin from 198.51.100.11 port 33245 ssh2
+Dec 18 06:41:28 prod-web-01 sshd[5318]: Invalid user admin from 198.51.100.24 port 41902
+Dec 18 06:41:30 prod-web-01 sshd[5318]: Failed password for invalid user admin from 198.51.100.24 port 41902 ssh2
+Dec 18 06:42:14 prod-web-01 sshd[5325]: Failed password for invalid user admin from 198.51.100.24 port 41977 ssh2
+Dec 18 06:43:02 prod-web-01 sshd[5334]: Invalid user admin from 198.51.100.39 port 48810
+Dec 18 06:43:04 prod-web-01 sshd[5334]: Failed password for invalid user admin from 198.51.100.39 port 48810 ssh2
+Dec 18 06:44:50 prod-web-01 sshd[5341]: Failed password for invalid user admin from 198.51.100.39 port 48994 ssh2
+Dec 18 09:12:08 prod-web-01 sshd[6012]: Accepted publickey for arjun from 10.10.20.14 port 50218 ssh2: ED25519 SHA256:k9xLm2pQ8vR4tY
+Dec 18 09:12:08 prod-web-01 sshd[6012]: pam_unix(sshd:session): session opened for user arjun(uid=1001) by (uid=0)
+Dec 18 09:18:45 prod-web-01 sudo[6050]:    arjun : TTY=pts/0 ; PWD=/home/arjun ; USER=root ; COMMAND=/usr/bin/systemctl status nginx
+Dec 18 10:30:14 prod-web-01 sshd[6210]: Accepted publickey for ci-runner from 10.10.20.22 port 47102 ssh2: ED25519 SHA256:m4pZ7wN1cB9qE
+Dec 18 10:30:14 prod-web-01 sshd[6210]: pam_unix(sshd:session): session opened for user ci-runner(uid=1002) by (uid=0)
+Dec 18 10:31:50 prod-web-01 sshd[6210]: pam_unix(sshd:session): session closed for user ci-runner
+Dec 18 11:15:10 prod-web-01 sshd[6401]: Failed password for devops from 203.0.113.77 port 60110 ssh2
+Dec 18 11:28:42 prod-web-01 sshd[6429]: Failed password for devops from 203.0.113.77 port 60342 ssh2
+Dec 18 11:41:19 prod-web-01 sshd[6455]: Failed password for devops from 203.0.113.77 port 60590 ssh2
+Dec 18 11:55:03 prod-web-01 sshd[6488]: Failed password for devops from 203.0.113.77 port 60811 ssh2
+Dec 18 14:05:22 prod-web-01 sshd[6901]: Accepted publickey for arjun from 10.10.20.14 port 50984 ssh2: ED25519 SHA256:k9xLm2pQ8vR4tY
+Dec 18 14:05:22 prod-web-01 sshd[6901]: pam_unix(sshd:session): session opened for user arjun(uid=1001) by (uid=0)
+Dec 18 14:40:10 prod-web-01 sshd[6901]: pam_unix(sshd:session): session closed for user arjun

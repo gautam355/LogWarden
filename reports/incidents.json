@@ -1,0 +1,440 @@
+{
+  "log_source": "data\\sample_auth.log",
+  "metrics": {
+    "total_log_lines": 66,
+    "total_failed_logins": 37,
+    "total_success_logins": 5,
+    "unique_source_ips": 10,
+    "unique_usernames": 15,
+    "time_range_start": "2026-12-18 02:11:03",
+    "time_range_end": "2026-12-18 14:40:10",
+    "total_incidents": 6,
+    "severity_counts": {
+      "CRITICAL": 1,
+      "HIGH": 4,
+      "MEDIUM": 1,
+      "LOW": 0
+    }
+  },
+  "incidents": [
+    {
+      "incident_id": "INC-2026-001",
+      "rule_id": "RULE-001",
+      "category": "Account Compromise",
+      "title": "Brute-Force Followed by Successful Login from 91.240.118.172",
+      "severity": "CRITICAL",
+      "risk_score": 98,
+      "mitre_attack": "T1110 / T1078 (Brute Force -> Valid Accounts)",
+      "source_ips": [
+        "91.240.118.172"
+      ],
+      "targeted_users": [
+        "deploy",
+        "sysbackup"
+      ],
+      "first_seen": "2026-12-18 05:22:01",
+      "last_seen": "2026-12-18 05:24:15",
+      "duration_seconds": 134,
+      "event_count": 12,
+      "failed_count": 8,
+      "success_count": 1,
+      "evidence_logs": [
+        {
+          "line_number": 32,
+          "timestamp": "2026-12-18 05:22:01",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 05:22:01 prod-web-01 sshd[5102]: Failed password for deploy from 91.240.118.172 port 55101 ssh2"
+        },
+        {
+          "line_number": 33,
+          "timestamp": "2026-12-18 05:22:11",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 05:22:11 prod-web-01 sshd[5102]: Failed password for deploy from 91.240.118.172 port 55101 ssh2"
+        },
+        {
+          "line_number": 34,
+          "timestamp": "2026-12-18 05:22:22",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 05:22:22 prod-web-01 sshd[5102]: Failed password for deploy from 91.240.118.172 port 55101 ssh2"
+        },
+        {
+          "line_number": 35,
+          "timestamp": "2026-12-18 05:22:35",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 05:22:35 prod-web-01 sshd[5110]: Failed password for deploy from 91.240.118.172 port 55312 ssh2"
+        },
+        {
+          "line_number": 36,
+          "timestamp": "2026-12-18 05:22:47",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 05:22:47 prod-web-01 sshd[5110]: Failed password for deploy from 91.240.118.172 port 55312 ssh2"
+        },
+        {
+          "line_number": 39,
+          "timestamp": "2026-12-18 05:23:18",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 05:23:18 prod-web-01 sshd[5118]: Failed password for deploy from 91.240.118.172 port 55490 ssh2"
+        },
+        {
+          "line_number": 40,
+          "timestamp": "2026-12-18 05:23:31",
+          "event_type": "accepted_password",
+          "raw_log": "Dec 18 05:23:31 prod-web-01 sshd[5125]: Accepted password for deploy from 91.240.118.172 port 55604 ssh2"
+        },
+        {
+          "line_number": 42,
+          "timestamp": "2026-12-18 05:24:15",
+          "event_type": "sudo_command",
+          "raw_log": "Dec 18 05:24:15 prod-web-01 sudo[5140]:   deploy : TTY=pts/1 ; PWD=/home/deploy ; USER=root ; COMMAND=/usr/sbin/useradd -m -G sudo sysbackup"
+        },
+        {
+          "line_number": 43,
+          "timestamp": "2026-12-18 05:24:15",
+          "event_type": "user_added",
+          "raw_log": "Dec 18 05:24:15 prod-web-01 useradd[5142]: new user: name=sysbackup, UID=1009, GID=1009, home=/home/sysbackup, shell=/bin/bash"
+        },
+        {
+          "line_number": 44,
+          "timestamp": "2026-12-18 05:24:15",
+          "event_type": "user_modified",
+          "raw_log": "Dec 18 05:24:15 prod-web-01 useradd[5142]: add 'sysbackup' to group 'sudo'"
+        }
+      ],
+      "investigation_notes": "Source IP 91.240.118.172 generated 8 failed login attempt(s) before successfully authenticating as deploy via password at 2026-12-18 05:23:31. Post-authentication privilege escalation or account creation activity was observed (2 persistence event(s) within 30 minutes). This pattern strongly indicates an active credential compromise rather than benign mistyped credentials.",
+      "recommended_actions": [
+        "Immediately terminate active SSH sessions for deploy and block 91.240.118.172 at the perimeter firewall/UFW.",
+        "Force password rotation and revoke/audit authorized SSH keys for compromised account(s): deploy.",
+        "Audit /etc/passwd, /etc/shadow, /etc/sudoers, and recent cron/systemd persistence artifacts for unauthorized backdoor accounts.",
+        "Inspect bash history and host telemetry (auditd/journalctl) for commands executed after the successful login."
+      ]
+    },
+    {
+      "incident_id": "INC-2026-002",
+      "rule_id": "RULE-003",
+      "category": "Password Spraying",
+      "title": "SSH Password Spraying / User Enumeration from 45.155.205.93",
+      "severity": "HIGH",
+      "risk_score": 85,
+      "mitre_attack": "T1110.003 (Password Spraying)",
+      "source_ips": [
+        "45.155.205.93"
+      ],
+      "targeted_users": [
+        "backup",
+        "git",
+        "nagios",
+        "oracle",
+        "postgres",
+        "test",
+        "ubuntu",
+        "www-data"
+      ],
+      "first_seen": "2026-12-18 04:05:12",
+      "last_seen": "2026-12-18 04:08:24",
+      "duration_seconds": 192,
+      "event_count": 14,
+      "failed_count": 8,
+      "success_count": 0,
+      "evidence_logs": [
+        {
+          "line_number": 19,
+          "timestamp": "2026-12-18 04:05:12",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:05:12 prod-web-01 sshd[4810]: Failed password for invalid user postgres from 45.155.205.93 port 39102 ssh2"
+        },
+        {
+          "line_number": 21,
+          "timestamp": "2026-12-18 04:05:40",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:05:40 prod-web-01 sshd[4815]: Failed password for invalid user oracle from 45.155.205.93 port 39441 ssh2"
+        },
+        {
+          "line_number": 22,
+          "timestamp": "2026-12-18 04:06:04",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:06:04 prod-web-01 sshd[4821]: Failed password for git from 45.155.205.93 port 39780 ssh2"
+        },
+        {
+          "line_number": 23,
+          "timestamp": "2026-12-18 04:06:31",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:06:31 prod-web-01 sshd[4829]: Failed password for www-data from 45.155.205.93 port 40112 ssh2"
+        },
+        {
+          "line_number": 25,
+          "timestamp": "2026-12-18 04:07:05",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:07:05 prod-web-01 sshd[4836]: Failed password for invalid user ubuntu from 45.155.205.93 port 40499 ssh2"
+        },
+        {
+          "line_number": 27,
+          "timestamp": "2026-12-18 04:07:36",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:07:36 prod-web-01 sshd[4844]: Failed password for invalid user backup from 45.155.205.93 port 40821 ssh2"
+        },
+        {
+          "line_number": 29,
+          "timestamp": "2026-12-18 04:08:01",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:08:01 prod-web-01 sshd[4850]: Failed password for invalid user test from 45.155.205.93 port 41105 ssh2"
+        },
+        {
+          "line_number": 31,
+          "timestamp": "2026-12-18 04:08:24",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 04:08:24 prod-web-01 sshd[4858]: Failed password for invalid user nagios from 45.155.205.93 port 41490 ssh2"
+        }
+      ],
+      "investigation_notes": "Source IP 45.155.205.93 attempted authentication against 8 distinct usernames (backup, git, nagios, oracle, postgres, test...) across 8 failed attempts (peak 8 within 5m). Breadth across multiple accounts indicates automated username enumeration or password spraying.",
+      "recommended_actions": [
+        "Block 45.155.205.93 via firewall/fail2ban and check threat intelligence reputation feeds.",
+        "Verify none of the targeted service/system accounts use default or weak passwords.",
+        "Disable SSH password authentication (PasswordAuthentication no) in favor of SSH keys + MFA."
+      ]
+    },
+    {
+      "incident_id": "INC-2026-003",
+      "rule_id": "RULE-006",
+      "category": "Anomalous Access",
+      "title": "Anomalous Login for 'root' from 103.149.86.210",
+      "severity": "HIGH",
+      "risk_score": 84,
+      "mitre_attack": "T1078 (Valid Accounts - Anomalous Login)",
+      "source_ips": [
+        "103.149.86.210"
+      ],
+      "targeted_users": [
+        "root"
+      ],
+      "first_seen": "2026-12-18 03:14:09",
+      "last_seen": "2026-12-18 03:14:09",
+      "duration_seconds": 0,
+      "event_count": 1,
+      "failed_count": 0,
+      "success_count": 1,
+      "evidence_logs": [
+        {
+          "line_number": 15,
+          "timestamp": "2026-12-18 03:14:09",
+          "event_type": "accepted_password",
+          "raw_log": "Dec 18 03:14:09 prod-web-01 sshd[4502]: Accepted password for root from 103.149.86.210 port 44120 ssh2"
+        }
+      ],
+      "investigation_notes": "Successful password login for user 'root' from 103.149.86.210 at 2026-12-18 03:14:09 triggered anomaly indicators: direct privileged 'root' SSH login; off-hours access at 03:14:09 (outside 08:00-19:00); password-based login from external IP.",
+      "recommended_actions": [
+        "Verify with user 'root' (or on-call engineer) whether login from 103.149.86.210 at 2026-12-18 03:14:09 was authorized.",
+        "Set 'PermitRootLogin no' in /etc/ssh/sshd_config and require sudo from named user accounts.",
+        "Review session commands and subsequent sudo/file changes on the host."
+      ]
+    },
+    {
+      "incident_id": "INC-2026-004",
+      "rule_id": "RULE-004",
+      "category": "Distributed Brute Force",
+      "title": "Distributed Brute-Force Targeting Account 'admin'",
+      "severity": "HIGH",
+      "risk_score": 82,
+      "mitre_attack": "T1110.004 / T1110 (Distributed Credential Attack)",
+      "source_ips": [
+        "198.51.100.11",
+        "198.51.100.24",
+        "198.51.100.39"
+      ],
+      "targeted_users": [
+        "admin"
+      ],
+      "first_seen": "2026-12-18 06:40:07",
+      "last_seen": "2026-12-18 06:44:50",
+      "duration_seconds": 283,
+      "event_count": 6,
+      "failed_count": 6,
+      "success_count": 0,
+      "evidence_logs": [
+        {
+          "line_number": 46,
+          "timestamp": "2026-12-18 06:40:07",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 06:40:07 prod-web-01 sshd[5301]: Failed password for invalid user admin from 198.51.100.11 port 33201 ssh2"
+        },
+        {
+          "line_number": 47,
+          "timestamp": "2026-12-18 06:40:51",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 06:40:51 prod-web-01 sshd[5309]: Failed password for invalid user admin from 198.51.100.11 port 33245 ssh2"
+        },
+        {
+          "line_number": 49,
+          "timestamp": "2026-12-18 06:41:30",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 06:41:30 prod-web-01 sshd[5318]: Failed password for invalid user admin from 198.51.100.24 port 41902 ssh2"
+        },
+        {
+          "line_number": 50,
+          "timestamp": "2026-12-18 06:42:14",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 06:42:14 prod-web-01 sshd[5325]: Failed password for invalid user admin from 198.51.100.24 port 41977 ssh2"
+        },
+        {
+          "line_number": 52,
+          "timestamp": "2026-12-18 06:43:04",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 06:43:04 prod-web-01 sshd[5334]: Failed password for invalid user admin from 198.51.100.39 port 48810 ssh2"
+        },
+        {
+          "line_number": 53,
+          "timestamp": "2026-12-18 06:44:50",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 06:44:50 prod-web-01 sshd[5341]: Failed password for invalid user admin from 198.51.100.39 port 48994 ssh2"
+        }
+      ],
+      "investigation_notes": "3 distinct source IPs (198.51.100.11, 198.51.100.24, 198.51.100.39) targeted account 'admin' with 6 failed logins within a 15-minute window, bypassing simple per-IP thresholds.",
+      "recommended_actions": [
+        "Lock or strictly key-restrict account 'admin' if it is not required for external SSH.",
+        "Block participating attack IPs and check subnet prefixes for coordinated botnet activity.",
+        "Enable adaptive/distributed rate limiting or jump-host access controls."
+      ]
+    },
+    {
+      "incident_id": "INC-2026-005",
+      "rule_id": "RULE-002",
+      "category": "Brute-Force Attack",
+      "title": "High-Velocity SSH Brute-Force Attack from 185.220.101.47",
+      "severity": "HIGH",
+      "risk_score": 80,
+      "mitre_attack": "T1110.001 (Password Guessing)",
+      "source_ips": [
+        "185.220.101.47"
+      ],
+      "targeted_users": [
+        "admin",
+        "root"
+      ],
+      "first_seen": "2026-12-18 02:11:03",
+      "last_seen": "2026-12-18 02:12:28",
+      "duration_seconds": 85,
+      "event_count": 13,
+      "failed_count": 11,
+      "success_count": 0,
+      "evidence_logs": [
+        {
+          "line_number": 1,
+          "timestamp": "2026-12-18 02:11:03",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:11:03 prod-web-01 sshd[4101]: Failed password for root from 185.220.101.47 port 51204 ssh2"
+        },
+        {
+          "line_number": 2,
+          "timestamp": "2026-12-18 02:11:09",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:11:09 prod-web-01 sshd[4101]: Failed password for root from 185.220.101.47 port 51204 ssh2"
+        },
+        {
+          "line_number": 3,
+          "timestamp": "2026-12-18 02:11:15",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:11:15 prod-web-01 sshd[4101]: Failed password for root from 185.220.101.47 port 51204 ssh2"
+        },
+        {
+          "line_number": 5,
+          "timestamp": "2026-12-18 02:11:30",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:11:30 prod-web-01 sshd[4112]: Failed password for root from 185.220.101.47 port 51488 ssh2"
+        },
+        {
+          "line_number": 6,
+          "timestamp": "2026-12-18 02:11:37",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:11:37 prod-web-01 sshd[4112]: Failed password for root from 185.220.101.47 port 51488 ssh2"
+        },
+        {
+          "line_number": 9,
+          "timestamp": "2026-12-18 02:11:57",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:11:57 prod-web-01 sshd[4120]: Failed password for invalid user admin from 185.220.101.47 port 51710 ssh2"
+        },
+        {
+          "line_number": 10,
+          "timestamp": "2026-12-18 02:12:04",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:12:04 prod-web-01 sshd[4120]: Failed password for invalid user admin from 185.220.101.47 port 51710 ssh2"
+        },
+        {
+          "line_number": 11,
+          "timestamp": "2026-12-18 02:12:12",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:12:12 prod-web-01 sshd[4120]: Failed password for invalid user admin from 185.220.101.47 port 51710 ssh2"
+        },
+        {
+          "line_number": 12,
+          "timestamp": "2026-12-18 02:12:19",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:12:19 prod-web-01 sshd[4129]: Failed password for root from 185.220.101.47 port 51902 ssh2"
+        },
+        {
+          "line_number": 13,
+          "timestamp": "2026-12-18 02:12:28",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 02:12:28 prod-web-01 sshd[4129]: Failed password for root from 185.220.101.47 port 51902 ssh2"
+        }
+      ],
+      "investigation_notes": "Source IP 185.220.101.47 executed 11 failed login attempts with a peak burst of 11 failures between 2026-12-18 02:11:03 and 2026-12-18 02:12:28 (within 5 minutes), targeting account(s): admin, root.",
+      "recommended_actions": [
+        "Drop inbound SSH traffic from 185.220.101.47 immediately (e.g., ufw deny from 185.220.101.47).",
+        "Confirm fail2ban sshd jail is active with aggressive ban windows for repeat offenders.",
+        "Restrict SSH port 22 access to VPN/bastion allowlists and enforce PermitRootLogin no."
+      ]
+    },
+    {
+      "incident_id": "INC-2026-006",
+      "rule_id": "RULE-005",
+      "category": "Repeated Failed Logins",
+      "title": "Repeated Authentication Failures from 203.0.113.77",
+      "severity": "MEDIUM",
+      "risk_score": 55,
+      "mitre_attack": "T1110 (Brute Force - Low Rate)",
+      "source_ips": [
+        "203.0.113.77"
+      ],
+      "targeted_users": [
+        "devops"
+      ],
+      "first_seen": "2026-12-18 11:15:10",
+      "last_seen": "2026-12-18 11:55:03",
+      "duration_seconds": 2393,
+      "event_count": 4,
+      "failed_count": 4,
+      "success_count": 0,
+      "evidence_logs": [
+        {
+          "line_number": 60,
+          "timestamp": "2026-12-18 11:15:10",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 11:15:10 prod-web-01 sshd[6401]: Failed password for devops from 203.0.113.77 port 60110 ssh2"
+        },
+        {
+          "line_number": 61,
+          "timestamp": "2026-12-18 11:28:42",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 11:28:42 prod-web-01 sshd[6429]: Failed password for devops from 203.0.113.77 port 60342 ssh2"
+        },
+        {
+          "line_number": 62,
+          "timestamp": "2026-12-18 11:41:19",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 11:41:19 prod-web-01 sshd[6455]: Failed password for devops from 203.0.113.77 port 60590 ssh2"
+        },
+        {
+          "line_number": 63,
+          "timestamp": "2026-12-18 11:55:03",
+          "event_type": "failed_password",
+          "raw_log": "Dec 18 11:55:03 prod-web-01 sshd[6488]: Failed password for devops from 203.0.113.77 port 60811 ssh2"
+        }
+      ],
+      "investigation_notes": "Source IP 203.0.113.77 recorded 4 failed authentication attempts over 2393s against devops. Although below the high-velocity burst threshold (5 in 5m), repeated failures warrant monitoring for slow brute-force.",
+      "recommended_actions": [
+        "Monitor 203.0.113.77 across correlated firewall/IDS logs and verify whether it is an expected host.",
+        "Apply rate limiting or temporary fail2ban jail if failures continue."
+      ]
+    }
+  ]
+}

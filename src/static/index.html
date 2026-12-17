@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LogWarden // Linux Auth Log Monitor</title>
+  <style>
+    :root {
+      --bg: #070a09;
+      --panel: #0c110f;
+      --panel-2: #111815;
+      --term: #050807;
+      --border: #1d2b24;
+      --border-hi: #2d463a;
+      --text: #d7e5dd;
+      --dim: #7f9489;
+      --faint: #4f6359;
+      --green: #39d353;
+      --green-dim: #1d6b2b;
+      --red: #ff4d4f;
+      --amber: #f59e0b;
+      --yellow: #eab308;
+      --cyan: #38bdf8;
+      --mono: "Cascadia Code", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 12.5px;
+      line-height: 1.5;
+    }
+
+    /* Ultra-subtle CRT scanline texture */
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(57, 211, 83, 0.015) 0px,
+        rgba(57, 211, 83, 0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 99;
+    }
+
+    /* Top bar */
+    .topbar {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+    }
+    .prompt-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .prompt-title {
+      font-weight: 700;
+      font-size: 13.5px;
+      color: var(--green);
+      letter-spacing: 0.2px;
+    }
+    .prompt-cursor {
+      display: inline-block;
+      width: 7px;
+      height: 13px;
+      background: var(--green);
+      vertical-align: middle;
+      margin-left: 4px;
+      animation: blink 1.1s steps(2, start) infinite;
+    }
+    @keyframes blink { to { visibility: hidden; } }
+
+    .source-chip {
+      font-size: 11px;
+      color: var(--dim);
+      background: var(--term);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 3px;
+    }
+
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+    .btn, .file-btn {
+      font-family: var(--mono);
+      font-size: 11.5px;
+      color: var(--text);
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 5px 10px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .btn:hover, .file-btn:hover {
+      border-color: var(--green);
+      color: var(--green);
+      background: #131d19;
+    }
+    .btn-go {
+      border-color: var(--green-dim);
+      color: var(--green);
+      background: rgba(57, 211, 83, 0.08);
+    }
+    .btn-go:hover {
+      background: rgba(57, 211, 83, 0.16);
+      border-color: var(--green);
+    }
+    input[type="file"] { display: none; }
+
+    /* Navigation tabs */
+    .subnav {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .nav-tabs { display: flex; gap: 2px; }
+    .nav-tab {
+      font-family: var(--mono);
+      font-size: 12px;
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid transparent;
+      color: var(--dim);
+      padding: 9px 14px;
+      cursor: pointer;
+    }
+    .nav-tab:hover { color: var(--text); }
+    .nav-tab.active {
+      color: var(--green);
+      border-bottom-color: var(--green);
+    }
+    .status-line {
+      font-size: 11px;
+      color: var(--dim);
+    }
+
+    .wrap {
+      max-width: 1460px;
+      margin: 0 auto;
+      padding: 14px 18px 40px;
+    }
+    .view-section { display: none; }
+    .view-section.active { display: block; }
+
+    /* KPI Strip */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 960px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+    .kpi-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 10px 13px;
+    }
+    .kpi-label { font-size: 10.5px; color: var(--faint); letter-spacing: 0.6px; text-transform: uppercase; }
+    .kpi-val { font-size: 22px; font-weight: 700; margin-top: 2px; }
+    .kpi-sub { font-size: 11px; color: var(--dim); margin-top: 2px; }
+
+    /* Panels */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .panel-head {
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      padding: 8px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .panel-title {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--green);
+      letter-spacing: 0.4px;
+    }
+    .panel-meta { font-size: 11px; color: var(--dim); }
+    .panel-body { padding: 12px; }
+
+    .analytics-row {
+      display: grid;
+      grid-template-columns: 1.35fr 0.65fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1040px) { .analytics-row { grid-template-columns: 1fr; } }
+
+    .chart-box { position: relative; width: 100%; height: 168px; }
+    .chart-tip {
+      position: absolute;
+      display: none;
+      pointer-events: none;
+      background: var(--term);
+      border: 1px solid var(--green-dim);
+      padding: 5px 8px;
+      font-size: 11px;
+      color: var(--text);
+      z-index: 10;
+      white-space: nowrap;
+    }
+
+    .hour-strip-wrap {
+      margin-top: 10px;
+      padding-top: 9px;
+      border-top: 1px solid var(--border);
+    }
+    .hour-strip-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--dim);
+      margin-bottom: 6px;
+    }
+    .hour-strip {
+      display: grid;
+      grid-template-columns: repeat(24, minmax(0, 1fr));
+      gap: 3px;
+    }
+    .hour-cell {
+      background: var(--term);
+      border: 1px solid var(--border);
+      text-align: center;
+      font-size: 10px;
+      padding: 3px 0;
+      color: var(--faint);
+      border-radius: 2px;
+    }
+    .hour-cell.offhours { background: #0c0e11; }
+    .hour-cell.has-fail { border-color: rgba(255, 77, 79, 0.7); color: #ff8a8b; background: rgba(255, 77, 79, 0.12); }
+    .hour-cell.has-ok { border-color: rgba(57, 211, 83, 0.65); color: #7ee787; background: rgba(57, 211, 83, 0.1); }
+    .hour-cell.has-both { border-color: rgba(245, 158, 11, 0.8); color: #fcd34d; background: rgba(245, 158, 11, 0.12); }
+
+    /* Tables */
+    table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+    th, td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th {
+      background: var(--panel-2);
+      color: var(--dim);
+      font-size: 10.5px;
+      text-transform: uppercase;
+      position: sticky;
+      top: 0;
+    }
+    tbody tr:hover td { background: rgba(57, 211, 83, 0.04); }
+    tbody tr.clickable { cursor: pointer; }
+    tbody tr.selected-row td { background: rgba(57, 211, 83, 0.12); }
+
+    /* Master-detail Workbench */
+    .workbench {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+    @media (max-width: 1020px) { .workbench { grid-template-columns: 1fr; } }
+
+    .sev-filters { display: flex; gap: 4px; flex-wrap: wrap; }
+    .sev-btn {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      background: var(--term);
+      color: var(--dim);
+      border: 1px solid var(--border);
+      padding: 2px 7px;
+      border-radius: 2px;
+      cursor: pointer;
+    }
+    .sev-btn.active {
+      border-color: var(--green);
+      color: var(--green);
+      background: rgba(57, 211, 83, 0.1);
+    }
+
+    .inc-list { max-height: 560px; overflow-y: auto; }
+    .inc-item {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      border-left: 3px solid transparent;
+      cursor: pointer;
+    }
+    .inc-item:hover { background: #101714; }
+    .inc-item.active { background: #141f1a; }
+    .inc-item.sev-CRITICAL { border-left-color: var(--red); }
+    .inc-item.sev-HIGH { border-left-color: var(--amber); }
+    .inc-item.sev-MEDIUM { border-left-color: var(--yellow); }
+    .inc-item.sev-LOW { border-left-color: var(--green); }
+
+    .inc-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 4px; }
+    .inc-title { font-weight: 600; font-size: 12px; color: var(--text); }
+    .inc-sub { font-size: 10.5px; color: var(--dim); display: flex; justify-content: space-between; margin-top: 3px; }
+
+    .badge {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 2px;
+      border: 1px solid;
+    }
+    .b-CRITICAL { color: #ff8a8b; border-color: rgba(255, 77, 79, 0.6); background: rgba(255, 77, 79, 0.13); }
+    .b-HIGH { color: #fbbf24; border-color: rgba(245, 158, 11, 0.6); background: rgba(245, 158, 11, 0.12); }
+    .b-MEDIUM { color: #fde047; border-color: rgba(234, 179, 8, 0.55); background: rgba(234, 179, 8, 0.1); }
+    .b-LOW { color: #7ee787; border-color: rgba(57, 211, 83, 0.55); background: rgba(57, 211, 83, 0.1); }
+
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .kv {
+      background: var(--term);
+      border: 1px solid var(--border);
+      padding: 7px 10px;
+      border-radius: 3px;
+    }
+    .kv .k { font-size: 10px; color: var(--faint); text-transform: uppercase; }
+    .kv .v { font-size: 11.5px; color: var(--text); margin-top: 2px; word-break: break-word; }
+
+    .sec-head {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--green);
+      margin: 12px 0 6px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+    .notes-box {
+      font-family: var(--sans);
+      font-size: 13px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 3px;
+      color: var(--text);
+    }
+    .term-box {
+      background: var(--term);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 10px 12px;
+      font-size: 11.5px;
+      overflow-x: auto;
+      line-height: 1.55;
+    }
+    .ev-line { white-space: pre; }
+    .ev-ln { color: var(--faint); user-select: none; margin-right: 10px; }
+    .hl-fail { color: #ff6b6d; font-weight: 700; }
+    .hl-ok { color: #39d353; font-weight: 700; }
+    .hl-ip { color: #67e8f9; }
+    .hl-warn { color: #fbbf24; }
+
+    .fix-list {
+      font-family: var(--sans);
+      font-size: 13px;
+      margin: 0;
+      padding-left: 18px;
+    }
+    .fix-list li { margin-bottom: 5px; }
+
+    .cmd-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--term);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 3px;
+      margin-top: 6px;
+      font-size: 11.5px;
+      color: #9be9a8;
+    }
+
+    .tables-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 960px) { .tables-row { grid-template-columns: 1fr; } }
+
+    .input-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 12px;
+    }
+    @media (max-width: 960px) { .input-layout { grid-template-columns: 1fr; } }
+    textarea {
+      width: 100%;
+      min-height: 420px;
+      background: var(--term);
+      color: #b7d7c2;
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      resize: vertical;
+    }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .field label { display: block; font-size: 10.5px; color: var(--dim); margin-bottom: 4px; }
+    .field input, .search-in, select {
+      width: 100%;
+      background: var(--term);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 3px;
+      padding: 6px 8px;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .search-in { width: 230px; }
+    .events-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="prompt-brand">
+      <span class="prompt-title">root@logwarden:~# logwarden<span class="prompt-cursor"></span></span>
+      <span class="source-chip" id="sourceTag">data/sample_auth.log</span>
+    </div>
+    <div class="actions">
+      <label class="file-btn btn-go" for="logFileInput">Upload auth.log</label>
+      <input id="logFileInput" type="file" accept=".log,.txt,text/plain" />
+      <button class="btn" id="loadSampleBtn">Load Sample</button>
+      <button class="btn" id="simulateAttackBtn">+ Simulate Attack</button>
+      <button class="btn" id="pasteNavBtn">Paste Logs</button>
+      <button class="btn" id="exportMdBtn">Export .md</button>
+      <button class="btn" id="exportJsonBtn">JSON</button>
+      <button class="btn" id="exportCsvBtn">CSV</button>
+    </div>
+  </header>
+
+  <nav class="subnav">
+    <div class="nav-tabs" id="viewTabs">
+      <button class="nav-tab active" data-view="workbenchView">[1] Threats &amp; Overview</button>
+      <button class="nav-tab" data-view="eventsView">[2] All Log Events</button>
+      <button class="nav-tab" data-view="configView">[3] Paste Logs &amp; Rules</button>
+    </div>
+    <div class="status-line" id="statusLine">ready</div>
+  </nav>
+
+  <main class="wrap">
+    <!-- TAB 1: THREATS & OVERVIEW -->
+    <section id="workbenchView" class="view-section active">
+      <div class="kpi-strip" id="kpiStrip"></div>
+
+      <div class="analytics-row">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">01 // ATTACK TIMELINE (5-MIN GROUPS)</span>
+            <span class="panel-meta" id="windowLabel"></span>
+          </div>
+          <div class="panel-body">
+            <div class="chart-box" id="chartContainer">
+              <div class="chart-tip" id="chartTooltip"></div>
+            </div>
+            <div class="hour-strip-wrap">
+              <div class="hour-strip-head">
+                <span>24H CLOCK ACTIVITY (RED = FAILS | GREEN = LOGIN)</span>
+                <span id="bhLegend">OFFICE HOURS: 08:00-19:00</span>
+              </div>
+              <div class="hour-strip" id="hourStrip"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">02 // TOP SOURCE IPs (CLICK TO FILTER)</span>
+            <button class="sev-btn" id="clearIpFilterBtn" style="display:none;">Clear Filter</button>
+          </div>
+          <div style="max-height: 268px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr><th>IP Address</th><th>Fail</th><th>OK</th><th>Users</th><th>Fail %</th></tr>
+              </thead>
+              <tbody id="ipSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="workbench">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">03 // THREAT ALERTS</span>
+            <div class="sev-filters" id="severityTabs">
+              <button class="sev-btn active" data-sev="ALL">ALL</button>
+              <button class="sev-btn" data-sev="CRITICAL">CRIT</button>
+              <button class="sev-btn" data-sev="HIGH">HIGH</button>
+              <button class="sev-btn" data-sev="MEDIUM">MED</button>
+            </div>
+          </div>
+          <div class="inc-list" id="incidentList"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title" id="detailHeaderTitle">04 // INCIDENT DETAILS</span>
+            <span class="panel-meta" id="detailHeaderMeta">Select an alert on the left</span>
+          </div>
+          <div class="panel-body" id="incidentDetail"></div>
+        </div>
+      </div>
+
+      <div class="tables-row">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">05 // TARGETED ACCOUNTS</span>
+            <span class="panel-meta">grouped by user</span>
+          </div>
+          <div style="max-height: 250px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr><th>User</th><th>Total</th><th>Failed</th><th>OK</th><th>IPs</th></tr>
+              </thead>
+              <tbody id="userSummaryBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">06 // ACTIVE TIME WINDOWS</span>
+            <span class="panel-meta">grouped by timestamp</span>
+          </div>
+          <div style="max-height: 250px; overflow-y: auto;">
+            <table>
+              <thead>
+                <tr><th>Window</th><th>Total</th><th>Failed</th><th>OK</th><th>IPs</th></tr>
+              </thead>
+              <tbody id="bucketTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ALL LOG EVENTS -->
+    <section id="eventsView" class="view-section">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">PARSED AUTH.LOG STREAM</span>
+          <div class="events-bar">
+            <input class="search-in" id="eventSearch" type="text" placeholder="Search IP, user, message..." />
+            <select id="eventTypeFilter" style="width:auto;">
+              <option value="ALL">All Types</option>
+              <option value="failed_password">failed_password</option>
+              <option value="invalid_user">invalid_user</option>
+              <option value="accepted_password">accepted_password</option>
+              <option value="accepted_publickey">accepted_publickey</option>
+              <option value="sudo_command">sudo_command</option>
+              <option value="sudo_auth_failure">sudo_auth_failure</option>
+              <option value="user_added">user_added</option>
+              <option value="user_modified">user_modified</option>
+            </select>
+          </div>
+        </div>
+        <div style="max-height: 620px; overflow: auto;">
+          <table>
+            <thead>
+              <tr><th>Line</th><th>Timestamp</th><th>Type</th><th>User</th><th>Source IP</th><th>Port</th><th>Message</th></tr>
+            </thead>
+            <tbody id="parsedEventsBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: PASTE LOGS & RULES -->
+    <section id="configView" class="view-section">
+      <div class="input-layout">
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">PASTE LINUX AUTH.LOG LINES</span>
+            <button class="btn btn-go" id="runAnalysisBtn">Scan Logs Now</button>
+          </div>
+          <div class="panel-body">
+            <textarea id="logText" placeholder="Paste /var/log/auth.log entries here..."></textarea>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head">
+            <span class="panel-title">DETECTION THRESHOLDS</span>
+          </div>
+          <div class="panel-body">
+            <div class="form-grid">
+              <div class="field">
+                <label for="windowMinutes">Window (min)</label>
+                <input id="windowMinutes" type="number" value="5" min="1" max="120" />
+              </div>
+              <div class="field">
+                <label for="bruteForceThreshold">Brute-Force Fails</label>
+                <input id="bruteForceThreshold" type="number" value="5" min="2" max="500" />
+              </div>
+              <div class="field">
+                <label for="repeatedFailThreshold">Repeated Fails</label>
+                <input id="repeatedFailThreshold" type="number" value="3" min="1" max="100" />
+              </div>
+              <div class="field">
+                <label for="sprayUserThreshold">Spray Users</label>
+                <input id="sprayUserThreshold" type="number" value="4" min="2" max="100" />
+              </div>
+              <div class="field">
+                <label for="bhStart">Office Start (Hr)</label>
+                <input id="bhStart" type="number" value="8" min="0" max="22" />
+              </div>
+              <div class="field">
+                <label for="bhEnd">Office End (Hr)</label>
+                <input id="bhEnd" type="number" value="19" min="1" max="24" />
+              </div>
+            </div>
+            <div class="field" style="margin-top: 10px;">
+              <label for="trustedIps">Trusted IPs (comma-separated)</label>
+              <input id="trustedIps" type="text" placeholder="e.g. 10.10.20.14, 10.10.20.22" />
+            </div>
+            <div style="margin-top: 14px;">
+              <button class="btn btn-go" id="applyRulesBtn" style="width:100%;justify-content:center;">Apply &amp; Re-Scan</button>
+            </div>
+            <div class="term-box" style="margin-top: 14px; color: var(--dim);">
+              <div style="color:var(--green);margin-bottom:4px;"># CLI Command:</div>
+              <span id="cliPreview">python -m src.main --log data/sample_auth.log --year 2026</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    let currentData = null;
+    let currentLogSource = "data/sample_auth.log";
+    let activeSeverity = "ALL";
+    let activeIpFilter = null;
+    let selectedIncidentId = null;
+
+    function esc(v) {
+      return String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function setStatus(msg) {
+      document.getElementById("statusLine").textContent = msg;
+    }
+
+    function switchTab(viewId) {
+      document.querySelectorAll(".nav-tab").forEach(b => b.classList.remove("active"));
+      document.querySelectorAll(".view-section").forEach(s => s.classList.remove("active"));
+      const tabBtn = document.querySelector(`.nav-tab[data-view="${viewId}"]`);
+      if (tabBtn) tabBtn.classList.add("active");
+      document.getElementById(viewId).classList.add("active");
+      if (viewId === "workbenchView" && currentData) {
+        renderTimelineChart(currentData.time_timeline);
+      }
+    }
+
+    function collectPayload() {
+      const trustedRaw = document.getElementById("trustedIps").value;
+      return {
+        log_text: document.getElementById("logText").value,
+        log_source: currentLogSource,
+        year: 2026,
+        window_minutes: Number(document.getElementById("windowMinutes").value) || 5,
+        repeated_fail_threshold: Number(document.getElementById("repeatedFailThreshold").value) || 3,
+        brute_force_threshold: Number(document.getElementById("bruteForceThreshold").value) || 5,
+        spray_user_threshold: Number(document.getElementById("sprayUserThreshold").value) || 4,
+        business_hour_start: Number(document.getElementById("bhStart").value),
+        business_hour_end: Number(document.getElementById("bhEnd").value),
+        trusted_ips: trustedRaw.split(",").map(s => s.trim()).filter(Boolean),
+      };
+    }
+
+    function updateCliPreview() {
+      const p = collectPayload();
+      document.getElementById("cliPreview").textContent =
+        `python -m src.main --log ${p.log_source} --window-minutes ${p.window_minutes} --repeated-fail-threshold ${p.repeated_fail_threshold} --brute-force-threshold ${p.brute_force_threshold} --spray-user-threshold ${p.spray_user_threshold} --business-hours ${p.business_hour_start}-${p.business_hour_end}`;
+    }
+
+    async function loadSample() {
+      setStatus("loading sample_auth.log...");
+      const res = await fetch("/api/sample");
+      const data = await res.json();
+      currentLogSource = data.log_source;
+      activeIpFilter = null;
+      document.getElementById("logText").value = data.raw_log_text;
+      document.getElementById("sourceTag").textContent = currentLogSource;
+      renderAll(data);
+      setStatus(`[ok] ${data.metrics.total_log_lines} events | ${data.metrics.total_incidents} alerts`);
+    }
+
+    async function runAnalysis() {
+      const payload = collectPayload();
+      updateCliPreview();
+      if (!payload.log_text.trim()) {
+        setStatus("[err] paste or upload log lines first");
+        return;
+      }
+      setStatus("scanning logs...");
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        setStatus(`[err] ${err.detail || "scan failed"}`);
+        return;
+      }
+      const data = await res.json();
+      document.getElementById("sourceTag").textContent = data.log_source;
+      renderAll(data);
+      setStatus(`[ok] ${data.metrics.total_log_lines} events | ${data.metrics.total_incidents} alerts`);
+    }
+
+    async function uploadLogFile(file) {
+      const form = new FormData();
+      form.append("file", file);
+      form.append("year", "2026");
+      form.append("window_minutes", document.getElementById("windowMinutes").value);
+      form.append("repeated_fail_threshold", document.getElementById("repeatedFailThreshold").value);
+      form.append("brute_force_threshold", document.getElementById("bruteForceThreshold").value);
+      form.append("spray_user_threshold", document.getElementById("sprayUserThreshold").value);
+      form.append("business_hour_start", document.getElementById("bhStart").value);
+      form.append("business_hour_end", document.getElementById("bhEnd").value);
+      form.append("trusted_ips", document.getElementById("trustedIps").value);
+
+      setStatus(`uploading ${file.name}...`);
+      const res = await fetch("/api/upload", { method: "POST", body: form });
+      if (!res.ok) {
+        const err = await res.json();
+        setStatus(`[err] ${err.detail || "upload failed"}`);
+        return;
+      }
+      const data = await res.json();
+      currentLogSource = data.log_source;
+      activeIpFilter = null;
+      document.getElementById("logText").value = data.raw_log_text;
+      document.getElementById("sourceTag").textContent = currentLogSource;
+      renderAll(data);
+      switchTab("workbenchView");
+      setStatus(`[ok] ${file.name} | ${data.metrics.total_incidents} alerts`);
+    }
+
+    function simulateBurst() {
+      const lines = [
+        "Dec 18 15:04:01 prod-web-01 sshd[9101]: Failed password for root from 177.54.142.88 port 50112 ssh2",
+        "Dec 18 15:04:04 prod-web-01 sshd[9101]: Failed password for root from 177.54.142.88 port 50112 ssh2",
+        "Dec 18 15:04:08 prod-web-01 sshd[9101]: Failed password for root from 177.54.142.88 port 50112 ssh2",
+        "Dec 18 15:04:12 prod-web-01 sshd[9108]: Failed password for root from 177.54.142.88 port 50140 ssh2",
+        "Dec 18 15:04:16 prod-web-01 sshd[9108]: Failed password for root from 177.54.142.88 port 50140 ssh2",
+        "Dec 18 15:04:20 prod-web-01 sshd[9108]: Failed password for root from 177.54.142.88 port 50140 ssh2"
+      ].join("\n");
+      const box = document.getElementById("logText");
+      box.value = (box.value.trim() ? box.value.trim() + "\n" : "") + lines;
+      currentLogSource = "live_stream_auth.log";
+      runAnalysis();
+    }
+
+    function renderAll(data) {
+      currentData = data;
+      const filtered = getFilteredIncidents();
+      if (!selectedIncidentId || !filtered.some(i => i.incident_id === selectedIncidentId)) {
+        selectedIncidentId = filtered.length ? filtered[0].incident_id : null;
+      }
+      renderKpis(data.metrics);
+      renderTimelineChart(data.time_timeline);
+      renderHourStrip(data.hourly_summary);
+      renderIpSummary(data.ip_summary);
+      renderUserSummary(data.user_summary);
+      renderBucketsTable(data.time_timeline);
+      renderIncidentList();
+      renderIncidentDetail();
+      renderParsedEvents();
+      updateCliPreview();
+    }
+
+    function renderKpis(m) {
+      const sev = m.severity_counts;
+      const items = [
+        { label: "Total Logs", val: m.total_log_lines, sub: `${m.unique_usernames} accounts seen`, color: "var(--text)" },
+        { label: "Failed Logins", val: m.total_failed_logins, sub: "password & sudo fails", color: "var(--red)" },
+        { label: "Success Logins", val: m.total_success_logins, sub: "password + ssh key", color: "var(--green)" },
+        { label: "Unique IPs", val: m.unique_source_ips, sub: "external + internal", color: "var(--cyan)" },
+        { label: "Active Alerts", val: m.total_incidents, sub: `CRIT:${sev.CRITICAL} HIGH:${sev.HIGH} MED:${sev.MEDIUM}`, color: sev.CRITICAL > 0 ? "var(--red)" : "var(--amber)" },
+      ];
+      document.getElementById("kpiStrip").innerHTML = items.map(k => `
+        <div class="kpi-box">
+          <div class="kpi-label">${esc(k.label)}</div>
+          <div class="kpi-val" style="color:${k.color}">${esc(k.val)}</div>
+          <div class="kpi-sub">${esc(k.sub)}</div>
+        </div>
+      `).join("");
+      document.getElementById("windowLabel").textContent = `${m.time_range_start} -> ${m.time_range_end}`;
+    }
+
+    function renderTimelineChart(buckets) {
+      const container = document.getElementById("chartContainer");
+      const tooltip = document.getElementById("chartTooltip");
+      container.querySelectorAll("svg").forEach(el => el.remove());
+
+      const active = buckets.filter(b => b.failed_logins > 0 || b.success_logins > 0);
+      if (!active.length) return;
+
+      const w = Math.max(container.clientWidth || 640, 480);
+      const h = 160;
+      const padL = 30, padR = 10, padT = 10, padB = 24;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+      const maxVal = Math.max(1, ...active.map(b => Math.max(b.failed_logins, b.success_logins)));
+
+      const ns = "http://www.w3.org/2000/svg";
+      const svg = document.createElementNS(ns, "svg");
+      svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+      svg.setAttribute("width", "100%");
+      svg.setAttribute("height", String(h));
+
+      for (let t = 0; t <= 4; t++) {
+        const y = padT + (plotH * t) / 4;
+        const val = Math.round(maxVal * (1 - t / 4));
+        const line = document.createElementNS(ns, "line");
+        line.setAttribute("x1", padL);
+        line.setAttribute("x2", w - padR);
+        line.setAttribute("y1", y);
+        line.setAttribute("y2", y);
+        line.setAttribute("stroke", "#18241e");
+        line.setAttribute("stroke-width", "1");
+        svg.appendChild(line);
+
+        const lbl = document.createElementNS(ns, "text");
+        lbl.setAttribute("x", padL - 5);
+        lbl.setAttribute("y", y + 3);
+        lbl.setAttribute("text-anchor", "end");
+        lbl.setAttribute("fill", "#4f6359");
+        lbl.setAttribute("font-size", "10");
+        lbl.setAttribute("font-family", "var(--mono)");
+        lbl.textContent = String(val);
+        svg.appendChild(lbl);
+      }
+
+      const slotW = plotW / active.length;
+      const barW = Math.max(5, Math.min(16, slotW * 0.34));
+
+      active.forEach((b, idx) => {
+        const cx = padL + idx * slotW + slotW / 2;
+        const failH = (b.failed_logins / maxVal) * plotH;
+        const okH = (b.success_logins / maxVal) * plotH;
+
+        const rFail = document.createElementNS(ns, "rect");
+        rFail.setAttribute("x", cx - barW - 1);
+        rFail.setAttribute("y", padT + plotH - failH);
+        rFail.setAttribute("width", barW);
+        rFail.setAttribute("height", Math.max(failH, b.failed_logins > 0 ? 2 : 0));
+        rFail.setAttribute("fill", "#ff4d4f");
+        svg.appendChild(rFail);
+
+        const rOk = document.createElementNS(ns, "rect");
+        rOk.setAttribute("x", cx + 1);
+        rOk.setAttribute("y", padT + plotH - okH);
+        rOk.setAttribute("width", barW);
+        rOk.setAttribute("height", Math.max(okH, b.success_logins > 0 ? 2 : 0));
+        rOk.setAttribute("fill", "#39d353");
+        svg.appendChild(rOk);
+
+        const hit = document.createElementNS(ns, "rect");
+        hit.setAttribute("x", padL + idx * slotW);
+        hit.setAttribute("y", padT);
+        hit.setAttribute("width", slotW);
+        hit.setAttribute("height", plotH);
+        hit.setAttribute("fill", "transparent");
+        hit.addEventListener("mousemove", (e) => {
+          const rect = container.getBoundingClientRect();
+          tooltip.style.display = "block";
+          tooltip.style.left = Math.min(e.clientX - rect.left + 10, rect.width - 185) + "px";
+          tooltip.style.top = Math.max(4, e.clientY - rect.top - 36) + "px";
+          tooltip.innerHTML = `${esc(b.time_bucket.slice(0, 16))}<br>Fail: ${b.failed_logins} | OK: ${b.success_logins} | IPs: ${b.unique_source_ips}`;
+        });
+        hit.addEventListener("mouseleave", () => { tooltip.style.display = "none"; });
+        svg.appendChild(hit);
+
+        if (active.length <= 16 || idx % Math.ceil(active.length / 12) === 0) {
+          const xl = document.createElementNS(ns, "text");
+          xl.setAttribute("x", cx);
+          xl.setAttribute("y", h - 6);
+          xl.setAttribute("text-anchor", "middle");
+          xl.setAttribute("fill", "#7f9489");
+          xl.setAttribute("font-size", "10");
+          xl.setAttribute("font-family", "var(--mono)");
+          xl.textContent = b.time_bucket.slice(11, 16);
+          svg.appendChild(xl);
+        }
+      });
+
+      container.appendChild(svg);
+    }
+
+    function renderHourStrip(hourly) {
+      const map = new Map(hourly.map(h => [Number(h.hour), h]));
+      const bhStart = Number(document.getElementById("bhStart").value);
+      const bhEnd = Number(document.getElementById("bhEnd").value);
+      document.getElementById("bhLegend").textContent =
+        `OFFICE HOURS: ${String(bhStart).padStart(2, "0")}:00-${String(bhEnd).padStart(2, "0")}:00`;
+
+      const cells = [];
+      for (let hr = 0; hr < 24; hr++) {
+        const rec = map.get(hr);
+        const isOff = hr < bhStart || hr >= bhEnd;
+        let cls = isOff ? "hour-cell offhours" : "hour-cell";
+        let title = `${String(hr).padStart(2, "0")}:00 — idle`;
+        if (rec) {
+          if (rec.failed_logins > 0 && rec.success_logins > 0) cls += " has-both";
+          else if (rec.failed_logins > 0) cls += " has-fail";
+          else if (rec.success_logins > 0) cls += " has-ok";
+          title = `${String(hr).padStart(2, "0")}:00 — Fail: ${rec.failed_logins}, OK: ${rec.success_logins}`;
+        }
+        cells.push(`<div class="${cls}" title="${esc(title)}">${String(hr).padStart(2, "0")}</div>`);
+      }
+      document.getElementById("hourStrip").innerHTML = cells.join("");
+    }
+
+    function renderIpSummary(rows) {
+      const clearBtn = document.getElementById("clearIpFilterBtn");
+      clearBtn.style.display = activeIpFilter ? "inline-block" : "none";
+      const tbody = document.getElementById("ipSummaryBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--dim)">No IP records.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const selected = activeIpFilter === r.source_ip ? "selected-row" : "";
+        return `
+          <tr class="clickable ${selected}" data-ip="${esc(r.source_ip)}">
+            <td style="color:var(--cyan)">${esc(r.source_ip)}</td>
+            <td style="color:${r.failed_logins > 0 ? "var(--red)" : "var(--dim)"}">${r.failed_logins}</td>
+            <td style="color:${r.success_logins > 0 ? "var(--green)" : "var(--dim)"}">${r.success_logins}</td>
+            <td>${r.unique_users}</td>
+            <td>${r.failure_rate_pct}%</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function renderUserSummary(rows) {
+      const tbody = document.getElementById("userSummaryBody");
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--dim)">No user records.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map(r => `
+        <tr>
+          <td>${esc(r.username)}</td>
+          <td>${r.total_events}</td>
+          <td style="color:${r.failed_logins > 0 ? "var(--red)" : "var(--dim)"}">${r.failed_logins}</td>
+          <td style="color:${r.success_logins > 0 ? "var(--green)" : "var(--dim)"}">${r.success_logins}</td>
+          <td>${r.unique_source_ips}</td>
+        </tr>
+      `).join("");
+    }
+
+    function renderBucketsTable(buckets) {
+      const active = buckets.filter(b => b.failed_logins > 0 || b.success_logins > 0);
+      const tbody = document.getElementById("bucketTableBody");
+      if (!active.length) {
+        tbody.innerHTML = `<tr><td colspan="5" style="color:var(--dim)">No active windows.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = active.map(b => `
+        <tr>
+          <td>${esc(b.time_bucket.slice(0, 16))}</td>
+          <td>${b.total_events}</td>
+          <td style="color:${b.failed_logins > 0 ? "var(--red)" : "var(--dim)"}">${b.failed_logins}</td>
+          <td style="color:${b.success_logins > 0 ? "var(--green)" : "var(--dim)"}">${b.success_logins}</td>
+          <td>${b.unique_source_ips}</td>
+        </tr>
+      `).join("");
+    }
+
+    function getFilteredIncidents() {
+      if (!currentData) return [];
+      return currentData.incidents.filter(inc => {
+        if (activeSeverity !== "ALL" && inc.severity !== activeSeverity) return false;
+        if (activeIpFilter && !inc.source_ips.includes(activeIpFilter)) return false;
+        return true;
+      });
+    }
+
+    function renderIncidentList() {
+      const container = document.getElementById("incidentList");
+      const list = getFilteredIncidents();
+      if (!list.length) {
+        container.innerHTML = `<div style="padding:14px;color:var(--dim);">No alerts match filter.</div>`;
+        return;
+      }
+      container.innerHTML = list.map(inc => `
+        <div class="inc-item sev-${esc(inc.severity)} ${inc.incident_id === selectedIncidentId ? "active" : ""}" data-id="${esc(inc.incident_id)}">
+          <div class="inc-top">
+            <span class="badge b-${esc(inc.severity)}">${esc(inc.severity)}</span>
+            <span style="font-size:11px;color:var(--dim);">${esc(inc.incident_id)} | Risk ${inc.risk_score}</span>
+          </div>
+          <div class="inc-title">${esc(inc.title)}</div>
+          <div class="inc-sub">
+            <span>${esc(inc.rule_id)} · ${esc(inc.category)}</span>
+            <span>${inc.event_count} ev</span>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function highlightRawLog(raw) {
+      let s = esc(raw);
+      s = s.replace(/(Failed password|authentication failure|Invalid user|maximum authentication attempts exceeded)/g, '<span class="hl-fail">$1</span>');
+      s = s.replace(/(Accepted password|Accepted publickey)/g, '<span class="hl-ok">$1</span>');
+      s = s.replace(/(useradd\[\d+\]: new user:[^\n]*|COMMAND=[^\n]*)/g, '<span class="hl-warn">$1</span>');
+      s = s.replace(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/g, '<span class="hl-ip">$1</span>');
+      return s;
+    }
+
+    function buildMitigationCommands(inc) {
+      const cmds = [];
+      inc.source_ips.filter(ip => ip !== "local" && ip !== "unknown").forEach(ip => {
+        cmds.push(`sudo ufw deny from ${ip} to any port 22`);
+      });
+      if (inc.rule_id === "RULE-001" && inc.targeted_users.length) {
+        cmds.push(`sudo passwd -l ${inc.targeted_users[0]} && sudo grep -E "useradd|usermod" /var/log/auth.log`);
+      }
+      if (!cmds.length) {
+        cmds.push(`sudo grep "${inc.targeted_users[0] || "sshd"}" /var/log/auth.log | tail -n 50`);
+      }
+      return cmds;
+    }
+
+    function renderIncidentDetail() {
+      const container = document.getElementById("incidentDetail");
+      const list = getFilteredIncidents();
+      const inc = list.find(i => i.incident_id === selectedIncidentId) || list[0];
+      if (!inc) {
+        document.getElementById("detailHeaderTitle").textContent = "04 // INCIDENT DETAILS";
+        document.getElementById("detailHeaderMeta").textContent = "no alert selected";
+        container.innerHTML = `<div style="color:var(--dim);">No alerts to inspect.</div>`;
+        return;
+      }
+
+      document.getElementById("detailHeaderTitle").innerHTML =
+        `<span class="badge b-${esc(inc.severity)}">${esc(inc.severity)}</span>&nbsp; ${esc(inc.incident_id)} // ${esc(inc.title)}`;
+      document.getElementById("detailHeaderMeta").textContent = `${inc.rule_id} | Risk ${inc.risk_score}/100`;
+
+      const evidenceHtml = inc.evidence_logs.map(ev =>
+        `<div class="ev-line"><span class="ev-ln">${String(ev.line_number).padStart(4, " ")}</span>${highlightRawLog(ev.raw_log)}</div>`
+      ).join("");
+
+      const actionsHtml = inc.recommended_actions.map(a => `<li>${esc(a)}</li>`).join("");
+      const cmdsHtml = buildMitigationCommands(inc).map(cmd => `
+        <div class="cmd-row">
+          <span>$ ${esc(cmd)}</span>
+          <button class="btn copy-cmd-btn" data-cmd="${esc(cmd)}">Copy</button>
+        </div>
+      `).join("");
+
+      container.innerHTML = `
+        <div class="kv-grid">
+          <div class="kv"><div class="k">MITRE ATT&amp;CK</div><div class="v">${esc(inc.mitre_attack)}</div></div>
+          <div class="kv"><div class="k">Source IP(s)</div><div class="v" style="color:var(--cyan)">${esc(inc.source_ips.join(", "))}</div></div>
+          <div class="kv"><div class="k">Target User(s)</div><div class="v">${esc(inc.targeted_users.join(", "))}</div></div>
+          <div class="kv"><div class="k">Time Window</div><div class="v">${esc(inc.first_seen)} -> ${esc(inc.last_seen)}</div></div>
+          <div class="kv"><div class="k">Counts</div><div class="v">${inc.event_count} total (${inc.failed_count} fail / ${inc.success_count} ok)</div></div>
+        </div>
+
+        <div class="sec-head">&gt; What Happened (Investigation Notes)</div>
+        <div class="notes-box">${esc(inc.investigation_notes)}</div>
+
+        <div class="sec-head">&gt; Raw Log Evidence</div>
+        <div class="term-box">${evidenceHtml}</div>
+
+        <div class="sec-head">&gt; Recommended Response Actions</div>
+        <ol class="fix-list">${actionsHtml}</ol>
+
+        <div class="sec-head">&gt; Quick Block / Check Commands</div>
+        ${cmdsHtml}
+      `;
+    }
+
+    function renderParsedEvents() {
+      const tbody = document.getElementById("parsedEventsBody");
+      if (!currentData || !currentData.parsed_events) return;
+      const q = document.getElementById("eventSearch").value.trim().toLowerCase();
+      const evFilter = document.getElementById("eventTypeFilter").value;
+
+      const rows = currentData.parsed_events.filter(r => {
+        if (evFilter !== "ALL" && r.event_type !== evFilter) return false;
+        if (!q) return true;
+        return (
+          String(r.source_ip || "").toLowerCase().includes(q) ||
+          String(r.username || "").toLowerCase().includes(q) ||
+          String(r.raw_log || "").toLowerCase().includes(q)
+        );
+      });
+
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="7" style="color:var(--dim)">No matching log events.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = rows.map(r => {
+        let evColor = "var(--dim)";
+        if (r.is_failed_login || r.event_type === "invalid_user") evColor = "var(--red)";
+        else if (r.is_success_login) evColor = "var(--green)";
+        else if (r.event_type === "user_added" || r.event_type === "sudo_command") evColor = "var(--amber)";
+        return `
+          <tr>
+            <td style="color:var(--faint)">${r.line_number}</td>
+            <td>${esc(r.timestamp)}</td>
+            <td style="color:${evColor}">${esc(r.event_type)}</td>
+            <td>${esc(r.username || "-")}</td>
+            <td style="color:var(--cyan)">${esc(r.source_ip || "-")}</td>
+            <td>${esc(r.port ?? "-")}</td>
+            <td style="color:var(--dim)">${esc(r.message)}</td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function downloadBlob(filename, text, mime) {
+      const blob = new Blob([text], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    }
+
+    async function exportCsv() {
+      const res = await fetch("/api/export/csv", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectPayload()),
+      });
+      if (!res.ok) return;
+      downloadBlob("ip_summary.csv", await res.text(), "text/csv");
+    }
+
+    document.getElementById("viewTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".nav-tab[data-view]");
+      if (btn) switchTab(btn.dataset.view);
+    });
+    document.getElementById("pasteNavBtn").addEventListener("click", () => switchTab("configView"));
+
+    document.getElementById("severityTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest(".sev-btn[data-sev]");
+      if (!btn) return;
+      document.querySelectorAll("#severityTabs .sev-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      activeSeverity = btn.dataset.sev;
+      const filtered = getFilteredIncidents();
+      selectedIncidentId = filtered.length ? filtered[0].incident_id : null;
+      renderIncidentList();
+      renderIncidentDetail();
+    });
+
+    document.getElementById("incidentList").addEventListener("click", (e) => {
+      const item = e.target.closest(".inc-item[data-id]");
+      if (!item) return;
+      selectedIncidentId = item.dataset.id;
+      renderIncidentList();
+      renderIncidentDetail();
+    });
+
+    document.getElementById("ipSummaryBody").addEventListener("click", (e) => {
+      const tr = e.target.closest("tr[data-ip]");
+      if (!tr) return;
+      const ip = tr.dataset.ip;
+      activeIpFilter = activeIpFilter === ip ? null : ip;
+      const filtered = getFilteredIncidents();
+      selectedIncidentId = filtered.length ? filtered[0].incident_id : null;
+      renderIpSummary(currentData.ip_summary);
+      renderIncidentList();
+      renderIncidentDetail();
+    });
+
+    document.getElementById("clearIpFilterBtn").addEventListener("click", () => {
+      activeIpFilter = null;
+      const filtered = getFilteredIncidents();
+      selectedIncidentId = filtered.length ? filtered[0].incident_id : null;
+      renderIpSummary(currentData.ip_summary);
+      renderIncidentList();
+      renderIncidentDetail();
+    });
+
+    document.getElementById("incidentDetail").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".copy-cmd-btn");
+      if (!btn) return;
+      try {
+        await navigator.clipboard.writeText(btn.dataset.cmd);
+        btn.textContent = "Copied";
+        setTimeout(() => { btn.textContent = "Copy"; }, 1200);
+      } catch {
+        btn.textContent = "Select text";
+      }
+    });
+
+    document.getElementById("loadSampleBtn").addEventListener("click", loadSample);
+    document.getElementById("simulateAttackBtn").addEventListener("click", simulateBurst);
+    document.getElementById("runAnalysisBtn").addEventListener("click", () => {
+      runAnalysis().then(() => switchTab("workbenchView"));
+    });
+    document.getElementById("applyRulesBtn").addEventListener("click", () => {
+      runAnalysis().then(() => switchTab("workbenchView"));
+    });
+    document.getElementById("logFileInput").addEventListener("change", (e) => {
+      if (e.target.files && e.target.files[0]) uploadLogFile(e.target.files[0]);
+    });
+    document.getElementById("exportMdBtn").addEventListener("click", () => {
+      if (currentData) downloadBlob("incident_report.md", currentData.markdown_report, "text/markdown");
+    });
+    document.getElementById("exportJsonBtn").addEventListener("click", () => {
+      if (!currentData) return;
+      downloadBlob(
+        "incidents.json",
+        JSON.stringify({ log_source: currentData.log_source, metrics: currentData.metrics, incidents: currentData.incidents }, null, 2),
+        "application/json"
+      );
+    });
+    document.getElementById("exportCsvBtn").addEventListener("click", exportCsv);
+    document.getElementById("eventSearch").addEventListener("input", renderParsedEvents);
+    document.getElementById("eventTypeFilter").addEventListener("change", renderParsedEvents);
+    window.addEventListener("resize", () => {
+      if (currentData) renderTimelineChart(currentData.time_timeline);
+    });
+
+    loadSample();
+  </script>
+</body>
+</html>
